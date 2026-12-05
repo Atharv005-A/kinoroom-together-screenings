@@ -1,13 +1,19 @@
 import type { ReactElement } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { REALTIME_SUBSCRIBE_STATES } from "@supabase/supabase-js";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ArrowLeft, Copy } from "lucide-react";
 import { toast } from "sonner";
 
+import type { ActiveViewer } from "@/components/room-chat";
+import { RoomChat } from "@/components/room-chat";
+import { SyncedPlayer } from "@/components/synced-player";
 import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
 import { getMovieById } from "@/lib/movies";
 import { fetchRoomByCode } from "@/lib/rooms-api";
-import { normalizeRoomCode } from "@/lib/room-utils";
+import { normalizeRoomCode, readStoredViewerName } from "@/lib/room-utils";
 
 export const Route = createFileRoute("/room/$code")({
   head: ({ params }) => {
@@ -35,11 +41,81 @@ export const Route = createFileRoute("/room/$code")({
 function ScreeningRoomPage(): ReactElement {
   const { code } = Route.useParams();
   const normalizedCode = normalizeRoomCode(code);
+  const queryClient = useQueryClient();
+  const [viewerName, setViewerName] = useState("Guest");
+  const [activeViewers, setActiveViewers] = useState<Array<ActiveViewer>>([]);
+  const viewerIdRef = useRef(`viewer-${Math.random().toString(36).slice(2, 10)}`);
+
+  useEffect(() => {
+    setViewerName(readStoredViewerName());
+  }, []);
 
   const roomQuery = useQuery({
     queryKey: ["watch-room", normalizedCode],
     queryFn: () => fetchRoomByCode(normalizedCode),
   });
+
+  const roomId = roomQuery.data?.id ?? null;
+
+  useEffect(() => {
+    if (roomId === null) {
+      return () => {};
+    }
+    const channelName = `watch-room-${roomId}-${Math.random().toString(36).slice(2)}`;
+    const syncChannel = supabase
+      .channel(channelName)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "watch_rooms",
+          filter: `id=eq.${roomId}`,
+        },
+        () => {
+          void queryClient.invalidateQueries({ queryKey: ["watch-room", normalizedCode] });
+        },
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(syncChannel);
+    };
+  }, [normalizedCode, queryClient, roomId]);
+
+  useEffect(() => {
+    if (roomId === null) {
+      return () => {};
+    }
+    const viewerId = viewerIdRef.current;
+    const presenceChannel = supabase.channel(`presence-room-${roomId}`, {
+      config: { presence: { key: viewerId } },
+    });
+
+    const refreshPresence = (): void => {
+      const state = presenceChannel.presenceState<{ viewerId: string; name: string }>();
+      const viewers: Array<ActiveViewer> = [];
+      for (const entries of Object.values(state)) {
+        const latest = entries.at(-1);
+        if (latest !== undefined) {
+          viewers.push({ viewerId: latest.viewerId, name: latest.name });
+        }
+      }
+      setActiveViewers(viewers);
+    };
+
+    presenceChannel
+      .on("presence", { event: "sync" }, refreshPresence)
+      .subscribe((status) => {
+        if (status === REALTIME_SUBSCRIBE_STATES.SUBSCRIBED) {
+          void presenceChannel.track({ viewerId, name: viewerName });
+        }
+      });
+
+    return () => {
+      void supabase.removeChannel(presenceChannel);
+    };
+  }, [roomId, viewerName]);
 
   const copyInviteLink = (): void => {
     const shareUrl = `${window.location.origin}/room/${normalizedCode}`;
@@ -105,16 +181,14 @@ function ScreeningRoomPage(): ReactElement {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-        <div className="overflow-hidden rounded-lg border border-border bg-card">
-          <video
-            src={movie.streamUrl}
-            poster={movie.poster}
-            controls
-            playsInline
-            className="aspect-video w-full bg-background"
-          />
-        </div>
+      <main className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[1fr_340px]">
+        <SyncedPlayer room={room} />
+        <RoomChat
+          roomId={room.id}
+          viewerName={viewerName}
+          onViewerNameChange={setViewerName}
+          activeViewers={activeViewers}
+        />
       </main>
     </div>
   );
