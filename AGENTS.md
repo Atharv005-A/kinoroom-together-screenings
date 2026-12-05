@@ -52,3 +52,8 @@ belong to this project, so change one only when the user asks for a different
 standard. Only Oxlint loads `tools/oxlint/`, `@cloudflare/oxlint-config`,
 `@oxlint/plugins` and `oxlint-tsgolint`, so keep them even when a tool reports
 them unused.
+
+## Architecture
+
+- Keep curated movie metadata and verified stream URLs in `src/lib/movies.ts` so the lobby, room dialog, and player share one source of truth.
+- Store shared screening rooms in `public.watch_rooms` and live chat messages in `public.room_messages` via `src/lib/rooms-api.ts`; sync playback and active viewers in `/room/$code` using Supabase Realtime `postgres_changes` and Presence channels cleaned up on unmount.

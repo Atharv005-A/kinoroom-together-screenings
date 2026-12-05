@@ -99,7 +99,7 @@ export function RoomChat({
   };
 
   return (
-    <aside className="flex h-[520px] flex-col overflow-hidden rounded-lg border border-border bg-card lg:h-[calc(100vh-8.5rem)]">
+    <aside className="flex h-[520px] flex-col overflow-hidden rounded-lg border border-border bg-card lg:h-[calc(100vh-8.5rem)] lg:max-h-[760px]">
       <div className="border-b border-border px-4 py-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-foreground">
