@@ -57,3 +57,4 @@ them unused.
 
 - Keep curated movie metadata and verified stream URLs in `src/lib/movies.ts` so the lobby, room dialog, and player share one source of truth.
 - Store shared screening rooms in `public.watch_rooms` and live chat messages in `public.room_messages` via `src/lib/rooms-api.ts`; sync playback and active viewers in `/room/$code` using Supabase Realtime `postgres_changes` and Presence channels cleaned up on unmount.
+- Run live screening-room video calls via peer-to-peer WebRTC (`src/lib/webrtc-peer.ts`, `src/hooks/use-video-call.ts`) using Supabase Realtime Presence and Broadcast (`call-room-${roomId}`) for participant discovery and SDP/ICE signaling.

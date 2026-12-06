@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import type { ActiveViewer } from "@/components/room-chat";
 import { RoomChat } from "@/components/room-chat";
 import { SyncedPlayer } from "@/components/synced-player";
+import { VideoCallPanel } from "@/components/video-call-panel";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { getMovieById } from "@/lib/movies";
@@ -182,7 +183,10 @@ function ScreeningRoomPage(): ReactElement {
       </header>
 
       <main className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[1fr_340px]">
-        <SyncedPlayer room={room} />
+        <div className="space-y-5">
+          <VideoCallPanel roomId={room.id} peerId={viewerIdRef.current} viewerName={viewerName} />
+          <SyncedPlayer room={room} />
+        </div>
         <RoomChat
           roomId={room.id}
           viewerName={viewerName}
